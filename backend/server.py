@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, Query, UploadFile, File
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 import uuid
 import httpx
+import requests
 from datetime import datetime, timezone, timedelta
 
 
@@ -24,6 +25,53 @@ ARCHIVE_ENDPOINT = os.environ['ARCHIVE_SEARCH_ENDPOINT']
 ARCHIVE_KEY = os.environ['ARCHIVE_SEARCH_KEY']
 EMERGENT_AUTH_URL = os.environ['EMERGENT_AUTH_URL']
 MAX_ITEMS = 25
+
+# ----------------------- Object Storage -----------------------
+STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
+STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
+EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY")
+APP_NAME = "archive-nepal"
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+storage_key = None
+
+
+def init_storage(force: bool = False):
+    global storage_key
+    if storage_key and not force:
+        return storage_key
+    resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_KEY}, timeout=30)
+    resp.raise_for_status()
+    storage_key = resp.json()["storage_key"]
+    return storage_key
+
+
+def put_object(path: str, data: bytes, content_type: str) -> dict:
+    key = init_storage()
+    resp = requests.put(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key, "Content-Type": content_type},
+        data=data, timeout=120,
+    )
+    if resp.status_code == 404:
+        key = init_storage(force=True)
+        resp = requests.put(
+            f"{STORAGE_URL}/objects/{path}",
+            headers={"X-Storage-Key": key, "Content-Type": content_type},
+            data=data, timeout=120,
+        )
+    resp.raise_for_status()
+    return resp.json()
+
+
+def get_object(path: str):
+    key = init_storage()
+    resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
+    if resp.status_code == 404:
+        key = init_storage(force=True)
+        resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
+    resp.raise_for_status()
+    return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
 
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
@@ -51,6 +99,8 @@ class CollectionItem(BaseModel):
     date: str = ""
     format: str = ""
     caption: str = ""
+    is_upload: bool = False
+    copyright_consent: bool = False
 
 
 class CollectionCreate(BaseModel):
@@ -77,6 +127,8 @@ class ItemAdd(BaseModel):
     date: str = ""
     format: str = ""
     caption: str = ""
+    is_upload: bool = False
+    copyright_consent: bool = False
 
 
 class ReviewAction(BaseModel):
@@ -244,6 +296,51 @@ async def search(q: str = Query("", alias="q"), page: int = 1, size: int = 24, t
     return {"results": results, "page": meta}
 
 
+# ----------------------- Uploads -----------------------
+@api_router.post("/uploads")
+async def upload_image(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    if file.content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(status_code=400, detail="Only JPG, PNG, WEBP or GIF images are allowed")
+    data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="Image is too large (max 15MB)")
+    ext = (file.filename.rsplit(".", 1)[-1] if file.filename and "." in file.filename else "jpg").lower()
+    path = f"{APP_NAME}/uploads/{user['user_id']}/{uuid.uuid4()}.{ext}"
+    try:
+        result = put_object(path, data, file.content_type)
+    except Exception as e:
+        logger.error(f"Upload failed: {e}")
+        raise HTTPException(status_code=502, detail="Upload failed, please try again")
+    await db.files.insert_one({
+        "id": str(uuid.uuid4()),
+        "storage_path": result["path"],
+        "original_filename": file.filename,
+        "content_type": file.content_type,
+        "size": result.get("size"),
+        "owner_id": user["user_id"],
+        "is_deleted": False,
+        "created_at": iso(now_utc()),
+    })
+    return {
+        "file_url": f"/api/files/{result['path']}",
+        "storage_path": result["path"],
+        "content_type": file.content_type,
+        "original_filename": file.filename,
+    }
+
+
+@api_router.get("/files/{path:path}")
+async def serve_file(path: str):
+    record = await db.files.find_one({"storage_path": path, "is_deleted": False})
+    if not record:
+        raise HTTPException(status_code=404, detail="File not found")
+    try:
+        content, content_type = get_object(path)
+    except Exception:
+        raise HTTPException(status_code=404, detail="File not found")
+    return Response(content=content, media_type=record.get("content_type") or content_type)
+
+
 # ----------------------- Collections (curator) -----------------------
 @api_router.post("/collections")
 async def create_collection(payload: CollectionCreate, user: dict = Depends(get_current_user)):
@@ -310,6 +407,8 @@ async def add_item(cid: str, payload: ItemAdd, user: dict = Depends(get_current_
     doc = await _get_owned(cid, user)
     if len(doc["items"]) >= MAX_ITEMS:
         raise HTTPException(status_code=400, detail=f"Maximum {MAX_ITEMS} images per collection")
+    if payload.is_upload and not payload.copyright_consent:
+        raise HTTPException(status_code=400, detail="Copyright consent is required for your own uploads")
     if any(it["archive_id"] == payload.archive_id for it in doc["items"] if payload.archive_id):
         raise HTTPException(status_code=400, detail="This image is already in the collection")
     item = CollectionItem(**payload.model_dump()).model_dump()
@@ -469,6 +568,15 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+async def startup_storage():
+    try:
+        init_storage()
+        logger.info("Object storage initialized")
+    except Exception as e:
+        logger.error(f"Storage init failed: {e}")
 
 
 @app.on_event("shutdown")

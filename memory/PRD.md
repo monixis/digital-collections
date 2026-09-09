@@ -34,6 +34,12 @@ Build an app that allows a signed-in user to create a Pinterest-like digital col
 - Public gallery + collection detail with lightbox.
 - Verified: 12/12 backend tests pass, frontend flows pass (100%).
 
+## Implemented (2026-06-09, iter 2-3)
+- Per-item captions (editor textarea, shown on public board + lightbox).
+- Drag-to-reorder images with position badges + reorder endpoint.
+- Public curator profiles at /curator/:id.
+- User photo uploads via Emergent Object Storage (POST /api/uploads, public GET /api/files/{path}), with required copyright consent enforced backend + frontend. 22/22 backend tests pass.
+
 ## Backlog (P1/P2)
 - P1: Per-item captions editing UI; reorder/drag items.
 - P1: Categories/tag filtering on public gallery.

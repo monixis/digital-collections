@@ -5,9 +5,10 @@ import { useAuth } from "@/context/AuthContext";
 import Header from "@/components/Header";
 import StatusBadge from "@/components/StatusBadge";
 import Lightbox from "@/components/Lightbox";
+import UploadDialog from "@/components/UploadDialog";
 import { toast } from "sonner";
 import {
-  Loader2, Plus, Trash2, Send, Star, ArrowLeft, Pencil, AlertTriangle, ImageIcon, GripVertical,
+  Loader2, Plus, Trash2, Send, Star, ArrowLeft, Pencil, AlertTriangle, ImageIcon, GripVertical, UploadCloud,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -32,6 +33,7 @@ export default function CollectionEditor() {
   const [lightbox, setLightbox] = useState(-1);
   const [dragIndex, setDragIndex] = useState(null);
   const [overIndex, setOverIndex] = useState(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -205,8 +207,16 @@ export default function CollectionEditor() {
               {editable && (
                 <>
                   <Link to="/search" data-testid="add-images-link" className="inline-flex items-center gap-1.5 border border-brick text-brick hover:bg-brick hover:text-parchment px-4 py-2 rounded-full text-sm font-semibold transition-colors">
-                    <Plus className="h-4 w-4" /> Add images
+                    <Plus className="h-4 w-4" /> Add from archive
                   </Link>
+                  <button
+                    data-testid="upload-photo-btn"
+                    onClick={() => setUploadOpen(true)}
+                    disabled={count >= MAX}
+                    className="inline-flex items-center gap-1.5 border border-stoneline hover:border-brick text-ink px-4 py-2 rounded-full text-sm font-semibold transition-colors disabled:opacity-50"
+                  >
+                    <UploadCloud className="h-4 w-4" /> Upload photo
+                  </button>
                   <button
                     data-testid="submit-for-review-btn"
                     onClick={submit}
@@ -226,8 +236,13 @@ export default function CollectionEditor() {
           <div className="text-center py-20 mt-6 border border-dashed border-stoneline rounded-xl bg-white/50">
             <ImageIcon className="h-12 w-12 mx-auto text-stone-300" />
             <p className="font-serif text-xl text-ink mt-4">No images yet</p>
-            <p className="text-muted-foreground mt-1">Add up to {MAX} images from the Archive Nepal search.</p>
-            <Link to="/search" className="inline-block mt-4 text-brick font-semibold hover:underline">Search the archive →</Link>
+            <p className="text-muted-foreground mt-1">Add up to {MAX} images from the Archive Nepal search — or upload your own.</p>
+            <div className="mt-4 flex items-center justify-center gap-3">
+              <Link to="/search" className="text-brick font-semibold hover:underline">Search the archive →</Link>
+              <button data-testid="empty-upload-btn" onClick={() => setUploadOpen(true)} className="inline-flex items-center gap-1.5 border border-brick text-brick hover:bg-brick hover:text-parchment px-4 py-2 rounded-full text-sm font-semibold transition-colors">
+                <UploadCloud className="h-4 w-4" /> Upload photo
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -259,6 +274,9 @@ export default function CollectionEditor() {
                       </span>
                     )}
                     <span className="absolute bottom-2 left-2 bg-ink/60 text-parchment text-[10px] font-bold px-1.5 py-0.5 rounded">#{i + 1}</span>
+                    {item.is_upload && (
+                      <span className="absolute bottom-2 right-2 bg-brick text-parchment text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded">Your upload</span>
+                    )}
                     {c.cover_image === item.image_url && (
                       <span className="absolute top-2 left-2 bg-gold text-ink text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex items-center gap-1">
                         <Star className="h-3 w-3 fill-ink" /> Cover
@@ -318,6 +336,13 @@ export default function CollectionEditor() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <UploadDialog
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        collectionId={id}
+        onUpdated={(updated) => setC(updated)}
+      />
 
       {lightbox >= 0 && (
         <Lightbox

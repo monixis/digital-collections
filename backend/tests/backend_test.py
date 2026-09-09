@@ -340,3 +340,123 @@ def test_public_curator_profile(curator, admin):
     # cleanup
     for cid in ids + [draft_cid]:
         requests.delete(f"{API}/collections/{cid}", headers=ch)
+
+
+# --- Iteration 3: Uploads / File serving / Consent ---
+import io
+import struct
+import zlib
+
+
+def _make_png_bytes():
+    """Minimal valid 1x1 red PNG."""
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    sig = b"\x89PNG\r\n\x1a\n"
+    ihdr = chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+    raw = b"\x00" + b"\xff\x00\x00"
+    idat = chunk(b"IDAT", zlib.compress(raw))
+    iend = chunk(b"IEND", b"")
+    return sig + ihdr + idat + iend
+
+
+def test_upload_unauthenticated_returns_401():
+    files = {"file": ("t.png", _make_png_bytes(), "image/png")}
+    r = requests.post(f"{API}/uploads", files=files)
+    assert r.status_code == 401
+
+
+def test_upload_rejects_non_image(curator):
+    files = {"file": ("t.txt", b"hello", "text/plain")}
+    r = requests.post(f"{API}/uploads", files=files, headers=curator["headers"])
+    assert r.status_code == 400
+
+
+def test_upload_rejects_too_large(curator):
+    big = b"\x00" * (15 * 1024 * 1024 + 100)
+    files = {"file": ("big.png", big, "image/png")}
+    r = requests.post(f"{API}/uploads", files=files, headers=curator["headers"])
+    assert r.status_code == 400
+
+
+def test_upload_success_and_public_serve(curator):
+    files = {"file": ("t.png", _make_png_bytes(), "image/png")}
+    r = requests.post(f"{API}/uploads", files=files, headers=curator["headers"])
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["content_type"] == "image/png"
+    assert data["original_filename"] == "t.png"
+    assert data["file_url"].startswith("/api/files/")
+    assert data["storage_path"]
+
+    # public serve (no auth)
+    r2 = requests.get(f"{BASE_URL}{data['file_url']}")
+    assert r2.status_code == 200
+    assert r2.headers.get("Content-Type", "").startswith("image/")
+    assert len(r2.content) > 0
+
+
+def test_serve_unknown_file_404():
+    r = requests.get(f"{API}/files/archive-nepal/uploads/does/not/exist.png")
+    assert r.status_code == 404
+
+
+def test_add_item_consent_enforcement(curator):
+    h = curator["headers"]
+    r = requests.post(f"{API}/collections", json={"title": "TEST_Consent"}, headers=h)
+    cid = r.json()["id"]
+
+    # is_upload=true, consent=false -> 400
+    bad = {"archive_id": f"u-{uuid.uuid4().hex[:6]}", "image_url": "https://ex.com/u.jpg",
+           "is_upload": True, "copyright_consent": False}
+    r = requests.post(f"{API}/collections/{cid}/items", json=bad, headers=h)
+    assert r.status_code == 400
+
+    # is_upload=true, consent=true -> 200 and stored
+    good = {"archive_id": f"u-{uuid.uuid4().hex[:6]}", "image_url": "https://ex.com/u2.jpg",
+            "is_upload": True, "copyright_consent": True, "title": "mine"}
+    r = requests.post(f"{API}/collections/{cid}/items", json=good, headers=h)
+    assert r.status_code == 200
+    doc = r.json()
+    assert doc["items"][0]["is_upload"] is True
+    assert doc["items"][0]["copyright_consent"] is True
+
+    requests.delete(f"{API}/collections/{cid}", headers=h)
+
+
+def test_upload_end_to_end_added_to_collection_and_publish(curator, admin):
+    h = curator["headers"]
+    ah = admin["headers"]
+    # upload
+    files = {"file": ("e2e.png", _make_png_bytes(), "image/png")}
+    up = requests.post(f"{API}/uploads", files=files, headers=h).json()
+    image_url = f"{BASE_URL}{up['file_url']}"
+
+    # create collection + add uploaded item with consent
+    r = requests.post(f"{API}/collections", json={"title": "TEST_E2EUpload"}, headers=h)
+    cid = r.json()["id"]
+    payload = {"archive_id": f"upload-{uuid.uuid4().hex[:6]}", "image_url": image_url,
+               "title": "mine", "is_upload": True, "copyright_consent": True, "format": "User upload"}
+    r = requests.post(f"{API}/collections/{cid}/items", json=payload, headers=h)
+    assert r.status_code == 200
+    assert r.json()["items"][0]["is_upload"] is True
+
+    # submit + admin approve
+    r = requests.post(f"{API}/collections/{cid}/submit", headers=h)
+    assert r.status_code == 200
+    r = requests.post(f"{API}/admin/collections/{cid}/approve", headers=ah)
+    assert r.status_code == 200
+
+    # public detail returns item with uploaded image_url
+    r = requests.get(f"{API}/public/collections/{cid}")
+    assert r.status_code == 200
+    pub = r.json()
+    assert pub["items"][0]["image_url"] == image_url
+    assert pub["items"][0]["is_upload"] is True
+
+    # uploaded image publicly reachable
+    r = requests.get(image_url)
+    assert r.status_code == 200
+    assert r.headers.get("Content-Type", "").startswith("image/")
+
+    requests.delete(f"{API}/collections/{cid}", headers=h)

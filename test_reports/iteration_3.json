@@ -1,0 +1,38 @@
+{
+  "summary": "Iteration 3 (Uploads + Consent + File Serving) end-to-end verified. Backend: 22/22 pytest tests pass (15 regression from iter1/2 + 7 new for uploads/consent/file serving). New coverage: unauth upload=>401, non-image=>400, >15MB=>400, valid PNG upload success + payload shape (file_url, storage_path, content_type, original_filename), public GET /api/files/{path} serves image bytes with image/* Content-Type and >0 length, unknown path=>404, add_item consent enforcement (is_upload=true+consent=false=>400, +consent=true=>200 with is_upload/copyright_consent persisted), full e2e (upload -> add-to-collection -> submit -> admin approve -> public detail returns item.image_url pointing to /api/files/... which is publicly reachable). Frontend: seeded curator+admin sessions in Mongo, set session_token cookie and navigated to /collections/{id}. Verified: empty-upload-btn opens upload-dialog; submit btn is disabled before file, still disabled after file (no consent), and enabled only after ticking copyright-consent-checkbox; on submit, dialog closes with success toast 'Photo added to collection', 'Your upload' badge appears on the new tile, x/25 count updates to 1/25, and the uploaded image renders (img src=BACKEND/api/files/archive-nepal/uploads/<uid>/<uuid>.png, naturalWidth=8 confirms actual bytes loaded). After admin approve, /c/{id} public page shows the same uploaded image (naturalWidth>0) with caption in figcaption and correct header/curator link. Regression spot-checks (max 25, submit empty=>400, admin approve/publish, captions, reorder, curator profile) all still green in pytest suite.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "UploadDialog", "issues": ["DialogContent missing aria-describedby - Radix a11y warning in console: 'Missing Description or aria-describedby={undefined} for DialogContent'. Non-blocking but should add DialogDescription for screen readers."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Add DialogDescription (or aria-describedby) to UploadDialog to silence Radix a11y warning."
+  ],
+  "critical_code_review_comments": [
+    "server.py add_item: consent check is placed AFTER max-25 check but BEFORE duplicate-archive_id check - order is fine, but note that uploads use random archive_id='upload-<ts>-<rand>' so duplicate check will never fire for uploads; acceptable.",
+    "serve_file returns db-record content_type OR fallback to storage response type - good defensive behavior; however for soft-deleted files (is_deleted=true) it returns 404 correctly.",
+    "upload_image error path raises 502 on storage put failure - reasonable, but consider that init_storage(force=True) retry only happens on 404 from storage; other 5xx will surface as 502 which is fine.",
+    "MAX_UPLOAD_BYTES enforced AFTER file.read() - for very large files this reads full body into memory before rejecting. Consider streaming size check with content-length or chunked read to reject early on multi-hundred-MB abuse.",
+    "UploadDialog.submit: on failure only setBusy(false) but does not clear file/preview - user can retry which is correct; toast surfaces backend detail; good.",
+    "UploadDialog builds image_url = BACKEND_URL + file_url which is an absolute URL to /api/files/... - correct so public consumers can render without needing the frontend to be running.",
+    "No cleanup of orphan uploaded files if user cancels dialog after choosing a file - not applicable here (upload only happens on submit), so no orphans in storage; good.",
+    "db.files record stores owner_id but there is no endpoint to list/delete a user's uploads; if an upload is added to a collection and later removed, the underlying object is not soft-deleted. Consider a cleanup job or a hook on remove_item(is_upload=true) to soft-delete the file record - minor storage cost issue only."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (added 7 new tests: upload 401/400/400, upload success + public serve, unknown 404, consent enforcement, upload e2e publish)"
+  ],
+  "success_rate": {"backend": "100% (22/22)", "frontend": "100% (upload UI + editor render + public render all verified)"},
+  "test_credentials": "Seeded MongoDB test_database curator + admin (email=monish.singh@archivenepal.org). All test data cleaned up after run.",
+  "seed_data_creation": "Ephemeral curator/admin users + one draft collection seeded via pytest fixtures / mongo shell for the browser flow; all TEST_-prefixed data and UI test users/collections deleted post-run.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend suite at /app/backend/tests/backend_test.py now has 22 tests including full upload/consent/file-serving coverage. Run: pytest /app/backend/tests/ -v --junitxml=/app/test_reports/pytest/pytest_results.xml. For UI upload tests: seed curator + collection, set session_token cookie (secure sameSite=None), goto /collections/{id}, click empty-upload-btn or upload-photo-btn, page.set_input_files on [data-testid=upload-file-input], check copyright-consent-checkbox, then click upload-submit-btn. Use a tiny valid PNG (see helper _make_png_bytes in backend_test.py).",
+  "rca of the issue": "N/A - no bugs. Iteration passed cleanly."
+}
