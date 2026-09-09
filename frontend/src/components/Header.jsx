@@ -18,10 +18,19 @@ export default function Header() {
     <header className="sticky top-0 z-50 backdrop-blur-md bg-parchment/80 border-b border-stoneline">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <Link to="/" data-testid="logo-link" className="flex items-center gap-3 shrink-0">
-          <img
-            src="https://customer-assets-jt897jd0.emergentagent.net/job_archive-curator-2/artifacts/6zdn1wah_flowpaperWhite.png"
-            alt="Archive Nepal"
-            className="h-10 w-auto invert opacity-90"
+          <span
+            aria-label="Archive Nepal"
+            className="h-10 w-40 bg-brick"
+            style={{
+              WebkitMaskImage: "url(https://customer-assets-jt897jd0.emergentagent.net/job_archive-curator-2/artifacts/6zdn1wah_flowpaperWhite.png)",
+              maskImage: "url(https://customer-assets-jt897jd0.emergentagent.net/job_archive-curator-2/artifacts/6zdn1wah_flowpaperWhite.png)",
+              WebkitMaskRepeat: "no-repeat",
+              maskRepeat: "no-repeat",
+              WebkitMaskSize: "contain",
+              maskSize: "contain",
+              WebkitMaskPosition: "left center",
+              maskPosition: "left center",
+            }}
           />
           <span className="hidden sm:block text-[10px] uppercase tracking-[0.2em] text-brick font-semibold border-l border-stoneline pl-3">
             Digital<br />Collections
