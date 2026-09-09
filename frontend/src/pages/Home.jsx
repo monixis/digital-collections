@@ -45,8 +45,8 @@ export default function Home() {
               Curate the visual history of Nepal
             </h1>
             <p className="mt-5 text-lg text-parchment/80 leading-relaxed">
-              Search over 32,000 archival photographs and build your own Pinterest-style boards of Nepal's
-              past. Submit them for review and share published collections with the world.
+              Search over 32,000 archival photographs and curate your own collections highlighting
+              Nepal's history and rich heritage. Submit them for review and share published collections with the world.
             </p>
 
             <form onSubmit={goSearch} className="mt-8 flex gap-2 max-w-lg">
