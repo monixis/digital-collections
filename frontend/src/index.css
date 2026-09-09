@@ -11,7 +11,7 @@
         --card-foreground: 210 11% 11%;
         --popover: 0 0% 100%;
         --popover-foreground: 210 11% 11%;
-        --primary: 4 62% 37%;
+        --primary: 348 83% 47%;
         --primary-foreground: 40 33% 97%;
         --secondary: 40 25% 92%;
         --secondary-foreground: 210 11% 15%;
@@ -23,7 +23,7 @@
         --destructive-foreground: 0 0% 98%;
         --border: 40 25% 87%;
         --input: 40 25% 87%;
-        --ring: 4 62% 37%;
+        --ring: 348 83% 47%;
         --radius: 0.5rem;
     }
 }
@@ -41,7 +41,7 @@
 }
 
 ::selection {
-    background: #992E24;
+    background: #dc143c;
     color: #FBF9F5;
 }
 
