@@ -1,0 +1,120 @@
+{
+  "project_name": "Archive Nepal - Digital Collections",
+  "app_type": "hybrid_fullstack",
+  "archetype": "ORGANIC & HERITAGE (Museum, Historical Archive, Scholarly)",
+  "brand_identity": {
+    "organization": "Archive Nepal",
+    "mission": "Discover Nepal through its History - Curating, digitizing, and improving access to historical photographs, manuscripts, and cultural artifacts.",
+    "visual_tone": "Clean, scholarly, heritage aesthetic with parchment warmth, historical terracotta accents, and museum-grade typography."
+  },
+  "colors": {
+    "background_light": "#FBF9F5",
+    "background_card_light": "#FFFFFF",
+    "background_dark": "#181A1B",
+    "background_card_dark": "#22252A",
+    "primary_terracotta": "#992E24",
+    "primary_hover": "#7D231B",
+    "accent_gold": "#C49A45",
+    "accent_gold_hover": "#A88133",
+    "text_dark_heading": "#1A1D20",
+    "text_dark_body": "#3A3F47",
+    "text_light_heading": "#FAF8F5",
+    "text_light_body": "#D1D5DB",
+    "border_parchment": "#E8E2D5",
+    "border_dark": "#343A42",
+    "status_draft": "#6B7280",
+    "status_submitted": "#D97706",
+    "status_published": "#059669",
+    "status_rejected": "#DC2626"
+  },
+  "typography": {
+    "font_family_heading": "'Playfair Display', 'Cormorant Garamond', Georgia, serif",
+    "font_family_body": "'Inter', 'Work Sans', system-ui, sans-serif",
+    "font_family_mono": "'Source Code Pro', monospace",
+    "scale": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl font-serif tracking-tight font-bold",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl font-serif font-semibold tracking-tight",
+      "h3": "text-xl sm:text-2xl font-serif font-medium",
+      "h4": "text-lg sm:text-xl font-serif font-medium",
+      "body": "text-base font-sans text-stone-700 dark:text-stone-300 leading-relaxed",
+      "caption": "text-xs font-sans text-stone-500 uppercase tracking-widest font-semibold"
+    }
+  },
+  "layout_and_grids": {
+    "container_max_width": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "pinterest_masonry": {
+      "columns_responsive": "columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-6 space-y-6",
+      "card_style": "break-inside-avoid rounded-lg overflow-hidden border border-amber-900/10 dark:border-stone-800 bg-white dark:bg-stone-900 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group"
+    },
+    "max_collection_images": 25,
+    "header": "Sticky glassmorphism header with backdrop-blur-md bg-amber-50/80 dark:bg-stone-900/80 border-b border-amber-900/10 z-50"
+  },
+  "core_features_and_flows": [
+    {
+      "feature": "Live Archive Nepal Search",
+      "description": "Live ElasticSearch query against Archive Nepal search API (https://archive-nepal.ent.us-central1.gcp.cloud.es.io/api/as/v1/engines/archive-nepal-engine/search.json) with masonry grid display and instant 'Pin to Collection' action."
+    },
+    {
+      "feature": "Pinterest-Style Collection Builder",
+      "description": "Drag/click interface to curate up to 25 historical images per digital collection with custom captions, cover image picker, title, tags, and category."
+    },
+    {
+      "feature": "Draft & Submit Approval Flow",
+      "description": "Curators save draft collections, manage items, and submit for admin review. Displays progress counter (e.g. 12/25 items) and submission notes."
+    },
+    {
+      "feature": "Admin Dashboard",
+      "description": "Admin review panel to inspect submitted collections, view image count, review curator metadata, approve to publish live or reject with curator feedback."
+    },
+    {
+      "feature": "Public Gallery & Collection Detail View",
+      "description": "Public browsing of published heritage collections with masonry visual layout, curator attribution, full-screen image lightbox, and social share options."
+    },
+    {
+      "feature": "Google Sign-In Authentication",
+      "description": "Google OAuth sign-in flow simulation & state persistence, allowing users to toggle between Curator and Admin roles easily for demo/testing."
+    }
+  ],
+  "image_urls": [
+    {
+      "category": "hero_banner",
+      "url": "https://images.unsplash.com/photo-1550642249-6e5605421172?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Nyatapola Temple Bhaktapur historic brick architecture"
+    },
+    {
+      "category": "heritage_sample_1",
+      "url": "https://images.unsplash.com/photo-1731052368947-9f262c4e9f4c?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Patan Durbar Square Kathmandu Valley ancient palace"
+    },
+    {
+      "category": "heritage_sample_2",
+      "url": "https://images.unsplash.com/photo-1648298470994-7065f521375c?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Pashupatinath historic temple complex Nepal"
+    },
+    {
+      "category": "heritage_sample_3",
+      "url": "https://images.unsplash.com/photo-1648298471396-5f8a2614b20d?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Historic architecture pagoda temple roof"
+    }
+  ],
+  "testing_and_data_attributes": {
+    "rule": "All key interactive elements MUST include explicit role-based data-testid attributes",
+    "examples": [
+      "data-testid=\"nav-search-input\"",
+      "data-testid=\"google-signin-button\"",
+      "data-testid=\"create-collection-button\"",
+      "data-testid=\"pin-to-collection-btn\"",
+      "data-testid=\"submit-for-review-btn\"",
+      "data-testid=\"admin-approve-btn\"",
+      "data-testid=\"collection-card-item\""
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the Archive Nepal non-profit brand palette: Parchment warm off-white (#FBF9F5), Brick Terracotta (#992E24), and Antique Gold (#C49A45).",
+    "Use serif fonts for headlines to convey historical academic heritage.",
+    "Implement Pinterest masonry layout for public collection details and search grid.",
+    "Enforce max limit of 25 images per collection with warning alerts when limit is reached.",
+    "Build a robust fallback for the search API in case CORS or remote availability issues occur on client-side requests.",
+    "Ensure complete responsive layout and full accessibility with dark mode support."
+  ]
+}

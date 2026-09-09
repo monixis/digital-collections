@@ -1,0 +1,60 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Inter:wght@300;400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        --background: 40 33% 97%;
+        --foreground: 210 11% 11%;
+        --card: 0 0% 100%;
+        --card-foreground: 210 11% 11%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 210 11% 11%;
+        --primary: 4 62% 37%;
+        --primary-foreground: 40 33% 97%;
+        --secondary: 40 25% 92%;
+        --secondary-foreground: 210 11% 15%;
+        --muted: 40 20% 92%;
+        --muted-foreground: 215 10% 40%;
+        --accent: 40 45% 52%;
+        --accent-foreground: 210 11% 11%;
+        --destructive: 0 72% 45%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 40 25% 87%;
+        --input: 40 25% 87%;
+        --ring: 4 62% 37%;
+        --radius: 0.5rem;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+    body {
+        @apply bg-parchment text-ink font-sans antialiased;
+    }
+    h1, h2, h3, h4 {
+        @apply font-serif;
+    }
+}
+
+::selection {
+    background: #992E24;
+    color: #FBF9F5;
+}
+
+.masonry {
+    column-gap: 1.25rem;
+}
+.masonry > * {
+    break-inside: avoid;
+    margin-bottom: 1.25rem;
+}
+
+/* subtle paper grain */
+.grain {
+    background-image: radial-gradient(rgba(153,46,36,0.03) 1px, transparent 1px);
+    background-size: 22px 22px;
+}
