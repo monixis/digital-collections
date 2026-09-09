@@ -8,6 +8,7 @@ import MyCollections from "@/pages/MyCollections";
 import CollectionEditor from "@/pages/CollectionEditor";
 import CollectionDetailPublic from "@/pages/CollectionDetailPublic";
 import AdminDashboard from "@/pages/AdminDashboard";
+import CuratorProfile from "@/pages/CuratorProfile";
 import AuthCallback from "@/pages/AuthCallback";
 
 function AppRouter() {
@@ -22,6 +23,7 @@ function AppRouter() {
       <Route path="/collections" element={<MyCollections />} />
       <Route path="/collections/:id" element={<CollectionEditor />} />
       <Route path="/c/:id" element={<CollectionDetailPublic />} />
+      <Route path="/curator/:ownerId" element={<CuratorProfile />} />
       <Route path="/admin" element={<AdminDashboard />} />
     </Routes>
   );

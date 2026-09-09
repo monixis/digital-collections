@@ -1,9 +1,15 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Images } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge";
 
-export default function CollectionCard({ collection, to, showStatus = false }) {
+export default function CollectionCard({ collection, to, showStatus = false, showOwnerLink = false }) {
   const c = collection;
+  const navigate = useNavigate();
+  const goCurator = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    navigate(`/curator/${c.owner_id}`);
+  };
   return (
     <Link
       to={to}
@@ -34,7 +40,13 @@ export default function CollectionCard({ collection, to, showStatus = false }) {
         {c.description && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{c.description}</p>}
         <div className="mt-3 flex items-center gap-2">
           {c.owner_picture && <img src={c.owner_picture} alt="" className="h-5 w-5 rounded-full object-cover" />}
-          <span className="text-xs text-muted-foreground">{c.owner_name}</span>
+          {showOwnerLink ? (
+            <span onClick={goCurator} className="text-xs text-muted-foreground hover:text-brick hover:underline cursor-pointer">
+              {c.owner_name}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">{c.owner_name}</span>
+          )}
         </div>
       </div>
     </Link>

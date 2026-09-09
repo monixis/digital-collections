@@ -53,7 +53,11 @@ export default function CollectionDetailPublic() {
           {c.description && <p className="mt-3 text-lg text-muted-foreground max-w-3xl">{c.description}</p>}
           <div className="mt-4 flex items-center gap-2">
             {c.owner_picture && <img src={c.owner_picture} alt="" className="h-8 w-8 rounded-full object-cover border border-stoneline" />}
-            <span className="text-sm text-ink">Curated by <span className="font-semibold">{c.owner_name}</span></span>
+            <span className="text-sm text-ink">Curated by{" "}
+              <Link to={`/curator/${c.owner_id}`} data-testid="curator-profile-link" className="font-semibold text-brick hover:underline">
+                {c.owner_name}
+              </Link>
+            </span>
           </div>
           {(c.tags || []).length > 0 && (
             <div className="mt-3 flex gap-2 flex-wrap">
@@ -69,14 +73,18 @@ export default function CollectionDetailPublic() {
             <figure
               key={item.item_id}
               data-testid="public-item-card"
-              onClick={() => setLightbox(i)}
-              className="group relative rounded-lg overflow-hidden border border-stoneline bg-white shadow-sm hover:shadow-xl transition-all cursor-zoom-in"
+              className="group relative rounded-lg overflow-hidden border border-stoneline bg-white shadow-sm hover:shadow-xl transition-all"
             >
-              <img src={item.image_url} alt={item.title} loading="lazy" className="w-full object-cover group-hover:scale-105 transition-transform duration-500" />
-              <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 to-transparent p-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                <p className="text-parchment text-sm font-medium line-clamp-2">{item.title || "Untitled"}</p>
-                {item.date && <p className="text-parchment/70 text-xs">{item.date}</p>}
-              </figcaption>
+              <div onClick={() => setLightbox(i)} className="cursor-zoom-in overflow-hidden">
+                <img src={item.image_url} alt={item.title} loading="lazy" className="w-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-ink/80 to-transparent p-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <p className="text-parchment text-sm font-medium line-clamp-2">{item.title || "Untitled"}</p>
+                  {item.date && <p className="text-parchment/70 text-xs mt-0.5">{item.date}</p>}
+                </div>
+              </div>
+              {item.caption && (
+                <figcaption className="p-3 text-sm text-ink/80 italic border-t border-stoneline/70">{item.caption}</figcaption>
+              )}
             </figure>
           ))}
         </div>

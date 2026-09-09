@@ -250,3 +250,93 @@ def test_admin_full_flow(curator, admin):
 def test_public_nonexistent_404():
     r = requests.get(f"{API}/public/collections/does-not-exist")
     assert r.status_code == 404
+
+
+# --- Iteration 2: Captions ---
+def test_update_item_caption_and_persist(curator):
+    h = curator["headers"]
+    r = requests.post(f"{API}/collections", json={"title": "TEST_Caption"}, headers=h)
+    cid = r.json()["id"]
+    r = requests.post(f"{API}/collections/{cid}/items",
+                     json={"archive_id": "cap1", "image_url": "https://ex.com/cap1.jpg"}, headers=h)
+    item_id = r.json()["items"][0]["item_id"]
+
+    r = requests.put(f"{API}/collections/{cid}/items/{item_id}",
+                     json={"caption": "A lovely photo"}, headers=h)
+    assert r.status_code == 200
+    doc = r.json()
+    assert doc["items"][0]["caption"] == "A lovely photo"
+
+    # GET verify persistence
+    r = requests.get(f"{API}/collections/{cid}", headers=h)
+    assert r.json()["items"][0]["caption"] == "A lovely photo"
+
+    # unknown item -> 404
+    r = requests.put(f"{API}/collections/{cid}/items/does-not-exist",
+                     json={"caption": "x"}, headers=h)
+    assert r.status_code == 404
+
+    requests.delete(f"{API}/collections/{cid}", headers=h)
+
+
+# --- Iteration 2: Reorder ---
+def test_reorder_items(curator):
+    h = curator["headers"]
+    r = requests.post(f"{API}/collections", json={"title": "TEST_Reorder"}, headers=h)
+    cid = r.json()["id"]
+    ids = []
+    for i in range(3):
+        r = requests.post(f"{API}/collections/{cid}/items",
+                         json={"archive_id": f"r{i}", "image_url": f"https://ex.com/r{i}.jpg"}, headers=h)
+        ids.append(r.json()["items"][-1]["item_id"])
+
+    reversed_order = list(reversed(ids))
+    r = requests.put(f"{API}/collections/{cid}/reorder", json={"order": reversed_order}, headers=h)
+    assert r.status_code == 200
+    doc = r.json()
+    assert [it["item_id"] for it in doc["items"]] == reversed_order
+
+    # GET verify persistence
+    r = requests.get(f"{API}/collections/{cid}", headers=h)
+    assert [it["item_id"] for it in r.json()["items"]] == reversed_order
+
+    requests.delete(f"{API}/collections/{cid}", headers=h)
+
+
+# --- Iteration 2: Curator profile public ---
+def test_public_curator_profile(curator, admin):
+    ch = curator["headers"]
+    ah = admin["headers"]
+    # curator creates + publishes 2 collections
+    ids = []
+    for n in range(2):
+        r = requests.post(f"{API}/collections", json={"title": f"TEST_Prof_{n}"}, headers=ch)
+        cid = r.json()["id"]
+        requests.post(f"{API}/collections/{cid}/items",
+                     json={"archive_id": f"p{n}", "image_url": f"https://ex.com/p{n}.jpg"}, headers=ch)
+        requests.post(f"{API}/collections/{cid}/submit", headers=ch)
+        requests.post(f"{API}/admin/collections/{cid}/approve", headers=ah)
+        ids.append(cid)
+
+    # draft collection - should NOT appear
+    r = requests.post(f"{API}/collections", json={"title": "TEST_Draft"}, headers=ch)
+    draft_cid = r.json()["id"]
+
+    r = requests.get(f"{API}/public/curators/{curator['user_id']}")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["curator"]["user_id"] == curator["user_id"]
+    assert data["curator"]["collection_count"] == 2
+    assert data["curator"]["image_count"] == 2
+    assert "name" in data["curator"]
+    returned_ids = {c["id"] for c in data["collections"]}
+    assert returned_ids == set(ids)
+    assert draft_cid not in returned_ids
+
+    # unknown owner -> 404
+    r = requests.get(f"{API}/public/curators/does-not-exist-owner")
+    assert r.status_code == 404
+
+    # cleanup
+    for cid in ids + [draft_cid]:
+        requests.delete(f"{API}/collections/{cid}", headers=ch)

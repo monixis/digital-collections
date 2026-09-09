@@ -83,6 +83,14 @@ class ReviewAction(BaseModel):
     note: str = ""
 
 
+class ItemUpdate(BaseModel):
+    caption: str = ""
+
+
+class ReorderPayload(BaseModel):
+    order: List[str]
+
+
 # ----------------------- Auth helpers -----------------------
 def is_admin(email: str) -> bool:
     return (email or "").lower() in ADMIN_EMAILS
@@ -326,6 +334,33 @@ async def remove_item(cid: str, item_id: str, user: dict = Depends(get_current_u
     return await db.collections.find_one({"id": cid}, {"_id": 0})
 
 
+@api_router.put("/collections/{cid}/items/{item_id}")
+async def update_item(cid: str, item_id: str, payload: ItemUpdate, user: dict = Depends(get_current_user)):
+    doc = await _get_owned(cid, user)
+    found = False
+    for it in doc["items"]:
+        if it["item_id"] == item_id:
+            it["caption"] = payload.caption
+            found = True
+            break
+    if not found:
+        raise HTTPException(status_code=404, detail="Item not found")
+    await db.collections.update_one({"id": cid}, {"$set": {"items": doc["items"], "updated_at": iso(now_utc())}})
+    return await db.collections.find_one({"id": cid}, {"_id": 0})
+
+
+@api_router.put("/collections/{cid}/reorder")
+async def reorder_items(cid: str, payload: ReorderPayload, user: dict = Depends(get_current_user)):
+    doc = await _get_owned(cid, user)
+    by_id = {it["item_id"]: it for it in doc["items"]}
+    new_items = [by_id[i] for i in payload.order if i in by_id]
+    for it in doc["items"]:
+        if it["item_id"] not in payload.order:
+            new_items.append(it)
+    await db.collections.update_one({"id": cid}, {"$set": {"items": new_items, "updated_at": iso(now_utc())}})
+    return await db.collections.find_one({"id": cid}, {"_id": 0})
+
+
 @api_router.post("/collections/{cid}/submit")
 async def submit_collection(cid: str, user: dict = Depends(get_current_user)):
     doc = await _get_owned(cid, user)
@@ -392,6 +427,24 @@ async def public_list(q: str = "", category: str = ""):
         ]
     docs = await db.collections.find(query, {"_id": 0}).sort("published_at", -1).to_list(500)
     return docs
+
+
+@api_router.get("/public/curators/{owner_id}")
+async def public_curator(owner_id: str):
+    cols = await db.collections.find(
+        {"owner_id": owner_id, "status": "published"}, {"_id": 0}
+    ).sort("published_at", -1).to_list(500)
+    user = await db.users.find_one({"user_id": owner_id}, {"_id": 0})
+    if not user and not cols:
+        raise HTTPException(status_code=404, detail="Curator not found")
+    name = (user or {}).get("name") or (cols[0]["owner_name"] if cols else "Curator")
+    picture = (user or {}).get("picture") or (cols[0].get("owner_picture") if cols else None)
+    total_images = sum(len(c.get("items", [])) for c in cols)
+    return {
+        "curator": {"user_id": owner_id, "name": name, "picture": picture,
+                    "collection_count": len(cols), "image_count": total_images},
+        "collections": cols,
+    }
 
 
 @api_router.get("/public/collections/{cid}")

@@ -7,7 +7,7 @@ import StatusBadge from "@/components/StatusBadge";
 import Lightbox from "@/components/Lightbox";
 import { toast } from "sonner";
 import {
-  Loader2, Plus, Trash2, Send, Star, ArrowLeft, Pencil, AlertTriangle, ImageIcon,
+  Loader2, Plus, Trash2, Send, Star, ArrowLeft, Pencil, AlertTriangle, ImageIcon, GripVertical,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -30,6 +30,8 @@ export default function CollectionEditor() {
   const [editOpen, setEditOpen] = useState(false);
   const [form, setForm] = useState({ title: "", description: "", category: "", tags: "" });
   const [lightbox, setLightbox] = useState(-1);
+  const [dragIndex, setDragIndex] = useState(null);
+  const [overIndex, setOverIndex] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -87,6 +89,34 @@ export default function CollectionEditor() {
       setC(res.data);
       toast.success("Submitted for review!");
     } catch (e) { toast.error(e?.response?.data?.detail || "Could not submit"); }
+  };
+
+  const persistOrder = async (items) => {
+    setC((prev) => ({ ...prev, items }));
+    try {
+      await api.put(`/collections/${id}/reorder`, { order: items.map((i) => i.item_id) });
+    } catch (e) { toast.error("Could not save order"); load(); }
+  };
+
+  const handleDrop = (dropIndex) => {
+    setOverIndex(null);
+    if (dragIndex === null || dragIndex === dropIndex) { setDragIndex(null); return; }
+    const items = [...c.items];
+    const [moved] = items.splice(dragIndex, 1);
+    items.splice(dropIndex, 0, moved);
+    setDragIndex(null);
+    persistOrder(items);
+  };
+
+  const onCaptionChange = (itemId, val) => {
+    setC((prev) => ({ ...prev, items: prev.items.map((it) => it.item_id === itemId ? { ...it, caption: val } : it) }));
+  };
+
+  const saveCaption = async (itemId, val) => {
+    try {
+      const res = await api.put(`/collections/${id}/items/${itemId}`, { caption: val });
+      setC(res.data);
+    } catch (e) { toast.error("Could not save caption"); }
   };
 
   const del = async () => {
@@ -200,32 +230,72 @@ export default function CollectionEditor() {
             <Link to="/search" className="inline-block mt-4 text-brick font-semibold hover:underline">Search the archive →</Link>
           </div>
         ) : (
-          <div className="masonry columns-1 sm:columns-2 md:columns-3 lg:columns-4 mt-6">
-            {c.items.map((item, i) => (
-              <figure key={item.item_id} data-testid="editor-item-card" className="group relative rounded-lg overflow-hidden border border-stoneline bg-white shadow-sm">
-                <img src={item.image_url} alt={item.title} loading="lazy" onClick={() => setLightbox(i)} className="w-full object-cover cursor-zoom-in" />
-                {c.cover_image === item.image_url && (
-                  <span className="absolute top-2 left-2 bg-gold text-ink text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex items-center gap-1">
-                    <Star className="h-3 w-3 fill-ink" /> Cover
-                  </span>
-                )}
-                <figcaption className="p-3">
-                  <p className="text-sm font-medium line-clamp-2 text-ink">{item.title || "Untitled"}</p>
-                  {item.date && <p className="text-xs text-muted-foreground mt-0.5">{item.date}</p>}
-                  {editable && (
-                    <div className="flex items-center gap-1.5 mt-2">
-                      <button onClick={() => setCover(item.image_url)} title="Set as cover" className="text-xs inline-flex items-center gap-1 border border-stoneline hover:border-gold px-2 py-1 rounded-full text-ink">
-                        <Star className="h-3 w-3" /> Cover
-                      </button>
-                      <button data-testid={`remove-item-${item.item_id}`} onClick={() => removeItem(item.item_id)} title="Remove" className="text-xs inline-flex items-center gap-1 border border-stoneline hover:border-red-400 hover:text-red-600 px-2 py-1 rounded-full text-ink">
-                        <Trash2 className="h-3 w-3" /> Remove
-                      </button>
-                    </div>
-                  )}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
+          <>
+            {editable && count > 1 && (
+              <p className="text-xs text-muted-foreground mt-6 mb-2 flex items-center gap-1.5">
+                <GripVertical className="h-3.5 w-3.5" /> Drag images to reorder your story flow
+              </p>
+            )}
+            <div className="masonry columns-1 sm:columns-2 md:columns-3 lg:columns-4 mt-2">
+              {c.items.map((item, i) => (
+                <figure
+                  key={item.item_id}
+                  data-testid="editor-item-card"
+                  draggable={editable}
+                  onDragStart={() => editable && setDragIndex(i)}
+                  onDragEnter={() => editable && setOverIndex(i)}
+                  onDragOver={(e) => editable && e.preventDefault()}
+                  onDrop={() => editable && handleDrop(i)}
+                  onDragEnd={() => { setDragIndex(null); setOverIndex(null); }}
+                  className={`group relative rounded-lg overflow-hidden border bg-white shadow-sm transition-all ${
+                    overIndex === i ? "border-brick ring-2 ring-brick/40" : "border-stoneline"
+                  } ${dragIndex === i ? "opacity-40" : ""} ${editable ? "cursor-grab active:cursor-grabbing" : ""}`}
+                >
+                  <div className="relative">
+                    <img src={item.image_url} alt={item.title} loading="lazy" onClick={() => setLightbox(i)} className="w-full object-cover cursor-zoom-in" />
+                    {editable && (
+                      <span className="absolute top-2 right-2 bg-ink/60 text-parchment p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity">
+                        <GripVertical className="h-4 w-4" />
+                      </span>
+                    )}
+                    <span className="absolute bottom-2 left-2 bg-ink/60 text-parchment text-[10px] font-bold px-1.5 py-0.5 rounded">#{i + 1}</span>
+                    {c.cover_image === item.image_url && (
+                      <span className="absolute top-2 left-2 bg-gold text-ink text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex items-center gap-1">
+                        <Star className="h-3 w-3 fill-ink" /> Cover
+                      </span>
+                    )}
+                  </div>
+                  <figcaption className="p-3">
+                    <p className="text-sm font-medium line-clamp-2 text-ink">{item.title || "Untitled"}</p>
+                    {item.date && <p className="text-xs text-muted-foreground mt-0.5">{item.date}</p>}
+                    {editable ? (
+                      <Textarea
+                        data-testid={`caption-input-${item.item_id}`}
+                        value={item.caption || ""}
+                        onChange={(e) => onCaptionChange(item.item_id, e.target.value)}
+                        onBlur={(e) => saveCaption(item.item_id, e.target.value)}
+                        placeholder="Add a caption…"
+                        rows={2}
+                        className="mt-2 text-sm resize-none"
+                      />
+                    ) : (
+                      item.caption && <p className="text-sm text-ink/80 mt-1 italic">{item.caption}</p>
+                    )}
+                    {editable && (
+                      <div className="flex items-center gap-1.5 mt-2">
+                        <button onClick={() => setCover(item.image_url)} title="Set as cover" className="text-xs inline-flex items-center gap-1 border border-stoneline hover:border-gold px-2 py-1 rounded-full text-ink">
+                          <Star className="h-3 w-3" /> Cover
+                        </button>
+                        <button data-testid={`remove-item-${item.item_id}`} onClick={() => removeItem(item.item_id)} title="Remove" className="text-xs inline-flex items-center gap-1 border border-stoneline hover:border-red-400 hover:text-red-600 px-2 py-1 rounded-full text-ink">
+                          <Trash2 className="h-3 w-3" /> Remove
+                        </button>
+                      </div>
+                    )}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </>
         )}
       </div>
 
