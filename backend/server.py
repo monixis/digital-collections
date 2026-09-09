@@ -528,29 +528,67 @@ async def public_list(q: str = "", category: str = ""):
     return docs
 
 
+def _public_base(request: Request) -> str:
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    proto = request.headers.get("x-forwarded-proto") or ("https" if host and "localhost" not in host else "http")
+    return f"{proto}://{host}" if host else ""
+
+
+@api_router.get("/collections/{cid}/og-image")
+async def og_image(cid: str):
+    doc = await db.collections.find_one({"id": cid, "status": "published"}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    candidates = [doc.get("cover_image")] + [it.get("image_url") for it in doc.get("items", [])]
+    for url in candidates:
+        if not url:
+            continue
+        try:
+            async with httpx.AsyncClient(timeout=15, follow_redirects=True) as hc:
+                r = await hc.get(url, headers={"User-Agent": "ArchiveNepalBot/1.0"})
+            ct = r.headers.get("content-type", "")
+            if r.status_code == 200 and ct.startswith("image/"):
+                return Response(content=r.content, media_type=ct,
+                                headers={"Cache-Control": "public, max-age=86400"})
+        except Exception:
+            continue
+    raise HTTPException(status_code=404, detail="No image available")
+
+
 @api_router.get("/collections/{cid}/share")
-async def share_preview(cid: str):
+async def share_preview(cid: str, request: Request):
     doc = await db.collections.find_one({"id": cid, "status": "published"}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Collection not found")
     from html import escape
+    base = _public_base(request)
     title = escape(doc["title"])
     desc = escape(doc.get("description") or f"A curated collection of {len(doc.get('items', []))} historic images from Archive Nepal, by {doc.get('owner_name','a curator')}.")
-    img = escape(doc.get("cover_image") or "")
+    # Proxy the thumbnail through our backend so social crawlers always get a clean, fetchable image.
+    img = escape(f"{base}/api/collections/{cid}/og-image") if base else escape(doc.get("cover_image") or "")
+    share_url = escape(f"{base}/api/collections/{cid}/share") if base else ""
     target = f"/c/{cid}"
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Archive Nepal Digital Collections</title>
 <meta name="description" content="{desc}">
+<link rel="canonical" href="{share_url}">
 <meta property="og:type" content="article">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
+<meta property="og:url" content="{share_url}">
 <meta property="og:image" content="{img}">
+<meta property="og:image:secure_url" content="{img}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{title}">
 <meta property="og:site_name" content="Archive Nepal Digital Collections">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{title}">
 <meta name="twitter:description" content="{desc}">
 <meta name="twitter:image" content="{img}">
+<meta name="twitter:image:alt" content="{title}">
 <meta http-equiv="refresh" content="0; url={target}">
 <script>window.location.replace("{target}");</script>
 </head><body style="font-family:sans-serif;background:#FBF9F5;color:#1A1D20;padding:2rem">
