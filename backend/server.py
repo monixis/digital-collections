@@ -528,6 +528,36 @@ async def public_list(q: str = "", category: str = ""):
     return docs
 
 
+@api_router.get("/collections/{cid}/share")
+async def share_preview(cid: str):
+    doc = await db.collections.find_one({"id": cid, "status": "published"}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    from html import escape
+    title = escape(doc["title"])
+    desc = escape(doc.get("description") or f"A curated collection of {len(doc.get('items', []))} historic images from Archive Nepal, by {doc.get('owner_name','a curator')}.")
+    img = escape(doc.get("cover_image") or "")
+    target = f"/c/{cid}"
+    html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} · Archive Nepal Digital Collections</title>
+<meta name="description" content="{desc}">
+<meta property="og:type" content="article">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:image" content="{img}">
+<meta property="og:site_name" content="Archive Nepal Digital Collections">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{title}">
+<meta name="twitter:description" content="{desc}">
+<meta name="twitter:image" content="{img}">
+<meta http-equiv="refresh" content="0; url={target}">
+<script>window.location.replace("{target}");</script>
+</head><body style="font-family:sans-serif;background:#FBF9F5;color:#1A1D20;padding:2rem">
+Redirecting to <a href="{target}">{title}</a>…</body></html>"""
+    return Response(content=html, media_type="text/html")
+
+
 @api_router.get("/public/curators/{owner_id}")
 async def public_curator(owner_id: str):
     cols = await db.collections.find(

@@ -342,6 +342,7 @@ export default function CollectionEditor() {
         onOpenChange={setUploadOpen}
         collectionId={id}
         onUpdated={(updated) => setC(updated)}
+        remaining={MAX - count}
       />
 
       {lightbox >= 0 && (

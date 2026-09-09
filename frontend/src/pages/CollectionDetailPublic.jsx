@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import api from "@/lib/api";
 import Header from "@/components/Header";
 import Lightbox from "@/components/Lightbox";
+import ShareButton from "@/components/ShareButton";
 import { Loader2, ArrowLeft, Images } from "lucide-react";
 
 export default function CollectionDetailPublic() {
@@ -45,9 +46,12 @@ export default function CollectionDetailPublic() {
           <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-brick mb-4">
             <ArrowLeft className="h-4 w-4" /> All collections
           </Link>
-          <div className="flex items-center gap-2 text-xs text-brick font-semibold uppercase tracking-widest">
-            <Images className="h-4 w-4" /> {c.items.length} images
-            {c.category && <span className="text-stone-400">· {c.category}</span>}
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-2 text-xs text-brick font-semibold uppercase tracking-widest">
+              <Images className="h-4 w-4" /> {c.items.length} images
+              {c.category && <span className="text-stone-400">· {c.category}</span>}
+            </div>
+            <ShareButton collection={c} />
           </div>
           <h1 className="mt-2 text-4xl sm:text-5xl font-serif font-bold text-ink tracking-tight">{c.title}</h1>
           {c.description && <p className="mt-3 text-lg text-muted-foreground max-w-3xl">{c.description}</p>}

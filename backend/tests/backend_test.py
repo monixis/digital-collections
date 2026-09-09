@@ -460,3 +460,73 @@ def test_upload_end_to_end_added_to_collection_and_publish(curator, admin):
     assert r.headers.get("Content-Type", "").startswith("image/")
 
     requests.delete(f"{API}/collections/{cid}", headers=h)
+
+
+# --- Iteration 4: Share preview (Open Graph) ---
+def test_share_preview_published(curator, admin):
+    h = curator["headers"]; ah = admin["headers"]
+    r = requests.post(f"{API}/collections", json={"title": "TEST_Share", "description": "Nice desc"}, headers=h)
+    cid = r.json()["id"]
+    requests.post(f"{API}/collections/{cid}/items",
+                  json={"archive_id": "s1", "image_url": "https://ex.com/s1.jpg"}, headers=h)
+    requests.post(f"{API}/collections/{cid}/submit", headers=h)
+    requests.post(f"{API}/admin/collections/{cid}/approve", headers=ah)
+
+    r = requests.get(f"{API}/collections/{cid}/share", allow_redirects=False)
+    assert r.status_code == 200, r.text
+    assert r.headers.get("Content-Type", "").startswith("text/html")
+    body = r.text
+    assert 'property="og:title"' in body and 'TEST_Share' in body
+    assert 'property="og:description"' in body
+    assert 'property="og:image"' in body and 'https://ex.com/s1.jpg' in body
+    assert 'name="twitter:card" content="summary_large_image"' in body
+    assert f'/c/{cid}' in body
+    assert 'http-equiv="refresh"' in body
+
+    requests.delete(f"{API}/collections/{cid}", headers=h)
+
+
+def test_share_preview_unpublished_404(curator):
+    h = curator["headers"]
+    r = requests.post(f"{API}/collections", json={"title": "TEST_ShareDraft"}, headers=h)
+    cid = r.json()["id"]
+    r = requests.get(f"{API}/collections/{cid}/share")
+    assert r.status_code == 404
+    requests.delete(f"{API}/collections/{cid}", headers=h)
+
+
+def test_share_preview_unknown_404():
+    r = requests.get(f"{API}/collections/does-not-exist/share")
+    assert r.status_code == 404
+
+
+# --- Iteration 4: Multi-upload backend reuse (per-file uploads + add_item consent) ---
+def test_multi_upload_sequential(curator):
+    h = curator["headers"]
+    r = requests.post(f"{API}/collections", json={"title": "TEST_MultiUp"}, headers=h)
+    cid = r.json()["id"]
+    urls = []
+    for n in range(3):
+        files = {"file": (f"m{n}.png", _make_png_bytes(), "image/png")}
+        up = requests.post(f"{API}/uploads", files=files, headers=h).json()
+        image_url = f"{BASE_URL}{up['file_url']}"
+        urls.append(image_url)
+        payload = {"archive_id": f"upload-{uuid.uuid4().hex[:6]}", "image_url": image_url,
+                   "title": f"mine {n}", "is_upload": True, "copyright_consent": True}
+        r = requests.post(f"{API}/collections/{cid}/items", json=payload, headers=h)
+        assert r.status_code == 200
+    r = requests.get(f"{API}/collections/{cid}", headers=h)
+    assert len(r.json()["items"]) == 3
+    assert all(it["is_upload"] for it in r.json()["items"])
+
+    # Consent=false still rejected mid-batch
+    files = {"file": ("m3.png", _make_png_bytes(), "image/png")}
+    up = requests.post(f"{API}/uploads", files=files, headers=h).json()
+    r = requests.post(f"{API}/collections/{cid}/items",
+                     json={"archive_id": f"upload-{uuid.uuid4().hex[:6]}",
+                           "image_url": f"{BASE_URL}{up['file_url']}",
+                           "is_upload": True, "copyright_consent": False}, headers=h)
+    assert r.status_code == 400
+
+    requests.delete(f"{API}/collections/{cid}", headers=h)
+

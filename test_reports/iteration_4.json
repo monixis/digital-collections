@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 4 (Multi-upload + Share preview) end-to-end verified. Backend: 26/26 pytest pass — 22 regression + 4 new (share_preview_published returns text/html with og:title/og:description/og:image/twitter:card=summary_large_image and meta refresh + JS redirect to /c/{cid}; share of non-published draft => 404; share of unknown cid => 404; multi_upload_sequential 3 files with consent + rejects consent=false mid-batch). Frontend (Playwright): seeded curator+admin sessions in Mongo, set session_token cookie. MULTI-UPLOAD: opened upload-dialog via empty-upload-btn on draft collection editor; verified upload-submit-btn is disabled with 0 files, still disabled with 3 files + no consent, enabled after ticking copyright-consent-checkbox; page.set_input_files with 3 PNGs produced 3 upload-item-row entries; on submit, dialog closed, toast '3 photos added' shown, 3 'YOUR UPLOAD' badges rendered, count shows '3/25 images'. CAP: selected 23 files when only 22 slots remained -> only 22 rows accepted (toast warning), never exceeding 25. SHARE: on /c/{published_id} share-button opens share-dialog (headless has no navigator.share); share-link-text equals BACKEND_URL + /api/collections/{id}/share; share-x, share-facebook, share-whatsapp anchors have hrefs containing the encoded share URL; copy-link-btn triggers clipboard write (after grant_permissions), shows 'Copied' state and 'Link copied' sonner toast. Regression light-touch: draft editor renders, add-from-archive/upload-photo buttons visible, admin approve/publish confirmed via backend suite (test_admin_full_flow), captions + reorder + curator profile still pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ShareDialog", "issues": ["When cover_image URL is broken (404), the preview <img> stretches beyond the sm:max-w-md dialog width in some viewports because the img has w-full but the outer flex row containing the shareUrl input is not wrapped separately from the preview card. Cosmetic only; with a valid cover_image it renders correctly. Consider wrapping preview card in a max-w constrained container."]},
+      {"screen": "ShareDialog", "issues": ["share-x testid uses 'share-x' (lowercase of 'X'). Matches spec. WhatsApp icon uses MessageCircle rather than a WA glyph — acceptable but a WhatsApp-specific icon would be more recognizable."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional/cosmetic) Constrain ShareDialog preview card so broken cover images do not overflow dialog width.",
+    "(Optional) Consider soft-deleting file records when a user removes an is_upload=true item from a collection (carried over from iter3 review)."
+  ],
+  "critical_code_review_comments": [
+    "share_preview HTML-escapes title/description/image URL via html.escape — good XSS mitigation for og meta tags.",
+    "Meta refresh (0s) + JS window.location.replace both point to /c/{cid} — belt-and-braces redirect; social crawlers get the OG tags before redirect fires. Good.",
+    "GET /api/collections/{cid}/share is unauthenticated and only exposes published collections — correct.",
+    "UploadDialog.submit does per-file uploads sequentially and reuses lastDoc as onUpdated payload — parent gets the final collection state; if a mid-batch upload fails, previously-successful items are already persisted (last successful lastDoc reflects them). Failure toast shows failed count. Reasonable but consider returning the actual failure reasons in the toast.",
+    "UploadDialog uses a module-level `let uid = 0;` counter for item keys — fine for React keys within a session but resets on hot reload; not a functional issue.",
+    "ShareButton falls back to dialog when navigator.share throws OR is undefined — correct headless behavior.",
+    "ShareButton copy() relies on navigator.clipboard which is unavailable on non-HTTPS or unfocused frames — falls to 'Could not copy' toast. Consider a document.execCommand fallback for older browsers.",
+    "server.py share_preview: description falls back to '<count> historic images ... by <owner_name>' — currently uses doc.get('owner_name','a curator'); if owner deleted, generic message fine.",
+    "No rate limiting on POST /api/uploads — a curator could rapidly upload many files. Multi-upload does 3-25 sequential uploads which is fine, but consider a per-user rate cap.",
+    "server.py near 700 lines — approaching the 700-line threshold; consider splitting collections/admin/uploads/share into separate routers before it grows further."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (added 4 new tests: share_preview_published, share_preview_unpublished_404, share_preview_unknown_404, multi_upload_sequential)"
+  ],
+  "success_rate": {"backend": "100% (26/26)", "frontend": "100% (multi-upload + cap + share dialog + copy + social hrefs all verified)"},
+  "test_credentials": "Seeded MongoDB test_database curator + admin (email=monish.singh@archivenepal.org) with Bearer sessions. All UI test data (ui_ users, sessions, TEST_/UI collections) cleaned up post-run.",
+  "seed_data_creation": "Ephemeral curator+admin users + one draft collection ('UI Multi Upload Test') + one published collection ('Shareable Collection') seeded via mongosh + REST calls for the browser flow. Test PNG files at /tmp/ui/*.png (1x1 PNGs). All seed data removed after run.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend suite at /app/backend/tests/backend_test.py now has 26 tests. Run: pytest /app/backend/tests/ -v --junitxml=/app/test_reports/pytest/pytest_results.xml. For UI multi-upload: use page.set_input_files('[data-testid=upload-file-input]', [f1,f2,f3]); for share: await page.add_init_script('delete navigator.share;') BEFORE goto to force dialog fallback path. Grant clipboard-read/write via context.grant_permissions(origin=BACKEND) before clicking copy-link-btn.",
+  "rca of the issue": "N/A - no bugs found. Iteration 4 passed cleanly across backend and frontend."
+}
