@@ -15,8 +15,8 @@ module.exports = {
       colors: {
         parchment: "#FBF9F5",
         brick: {
-          DEFAULT: "#dc143c",
-          dark: "#b01030",
+          DEFAULT: "#c8102e",
+          dark: "#a60d26",
         },
         gold: {
           DEFAULT: "#C49A45",
